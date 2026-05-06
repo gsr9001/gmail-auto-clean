@@ -1,0 +1,21 @@
+# Environment & secrets
+.env
+.env.*
+*.secret
+secrets.json
+credentials.json
+
+# n8n local exports with credentials embedded
+*_with_creds.json
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor folders
+.vscode/
+.idea/
+
+# Logs
+*.log
