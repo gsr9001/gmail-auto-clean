@@ -9,12 +9,7 @@
       "position": [260, 60],
       "parameters": {
         "rule": {
-          "interval": [
-            {
-              "field": "cronExpression",
-              "expression": "0 2 * * *"
-            }
-          ]
+          "interval": [{ "field": "cronExpression", "expression": "0 2 * * *" }]
         }
       }
     },
@@ -22,28 +17,17 @@
     {
       "id": "node-02",
       "name": "Get Spam Emails",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [260, 200],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [260, 220],
       "continueOnFail": true,
-      "credentials": {
-        "gmailOAuth2Api": {
-          "id": "YOUR_CREDENTIAL_ID",
-          "name": "Gmail account"
-        }
-      },
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
       "parameters": {
-        "method": "GET",
-        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "gmailOAuth2Api",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            { "name": "q", "value": "in:spam" },
-            { "name": "maxResults", "value": "500" }
-          ]
-        },
+        "resource": "message",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 500,
+        "filters": { "q": "in:spam" },
         "options": {}
       }
     },
@@ -52,67 +36,48 @@
       "name": "Extract Spam IDs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [260, 340],
+      "position": [260, 360],
       "parameters": {
-        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!staticData.counts) staticData.counts = {};\n\nconst data = $input.first().json;\nconst messages = data.messages || [];\nconst ids = messages.map(m => m.id).filter(Boolean);\n\nstaticData.counts.spam = ids.length;\n\nreturn [{ json: { ids, count: ids.length, category: 'spam' } }];"
+        "jsCode": "const s = $getWorkflowStaticData('global');\nif (!s.counts) s.counts = {};\nconst ids = $input.all().map(i => i.json.id).filter(Boolean);\ns.counts.spam = ids.length;\nif (!ids.length) return [{ json: { id: null } }];\nreturn ids.map(id => ({ json: { id } }));"
       }
     },
     {
       "id": "node-04",
       "name": "Delete Spam",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [260, 480],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [260, 500],
       "continueOnFail": true,
-      "credentials": {
-        "gmailOAuth2Api": {
-          "id": "YOUR_CREDENTIAL_ID",
-          "name": "Gmail account"
-        }
-      },
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
       "parameters": {
-        "method": "POST",
-        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/batchDelete",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "gmailOAuth2Api",
-        "sendBody": true,
-        "contentType": "json",
-        "body": "={{ { ids: $json.ids } }}",
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "text"
-            }
-          }
-        }
+        "resource": "message",
+        "operation": "delete",
+        "messageId": "={{ $json.id }}"
       }
+    },
+    {
+      "id": "node-04b",
+      "name": "After Spam",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 640],
+      "parameters": { "jsCode": "return [{ json: { done: true } }];" }
     },
 
     {
       "id": "node-05",
       "name": "Get Promotions Emails",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [260, 620],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [260, 800],
       "continueOnFail": true,
-      "credentials": {
-        "gmailOAuth2Api": {
-          "id": "YOUR_CREDENTIAL_ID",
-          "name": "Gmail account"
-        }
-      },
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
       "parameters": {
-        "method": "GET",
-        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "gmailOAuth2Api",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            { "name": "q", "value": "category:promotions older_than:30d" },
-            { "name": "maxResults", "value": "500" }
-          ]
-        },
+        "resource": "message",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 500,
+        "filters": { "q": "category:promotions older_than:30d" },
         "options": {}
       }
     },
@@ -121,67 +86,48 @@
       "name": "Extract Promo IDs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [260, 760],
+      "position": [260, 940],
       "parameters": {
-        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!staticData.counts) staticData.counts = {};\n\nconst data = $input.first().json;\nconst messages = data.messages || [];\nconst ids = messages.map(m => m.id).filter(Boolean);\n\nstaticData.counts.promotions = ids.length;\n\nreturn [{ json: { ids, count: ids.length, category: 'promotions' } }];"
+        "jsCode": "const s = $getWorkflowStaticData('global');\nif (!s.counts) s.counts = {};\nconst ids = $input.all().map(i => i.json.id).filter(Boolean);\ns.counts.promotions = ids.length;\nif (!ids.length) return [{ json: { id: null } }];\nreturn ids.map(id => ({ json: { id } }));"
       }
     },
     {
       "id": "node-07",
       "name": "Delete Promotions",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [260, 900],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [260, 1080],
       "continueOnFail": true,
-      "credentials": {
-        "gmailOAuth2Api": {
-          "id": "YOUR_CREDENTIAL_ID",
-          "name": "Gmail account"
-        }
-      },
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
       "parameters": {
-        "method": "POST",
-        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/batchDelete",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "gmailOAuth2Api",
-        "sendBody": true,
-        "contentType": "json",
-        "body": "={{ { ids: $json.ids } }}",
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "text"
-            }
-          }
-        }
+        "resource": "message",
+        "operation": "delete",
+        "messageId": "={{ $json.id }}"
       }
+    },
+    {
+      "id": "node-07b",
+      "name": "After Promos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 1220],
+      "parameters": { "jsCode": "return [{ json: { done: true } }];" }
     },
 
     {
       "id": "node-08",
       "name": "Get Social Emails",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [260, 1040],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [260, 1380],
       "continueOnFail": true,
-      "credentials": {
-        "gmailOAuth2Api": {
-          "id": "YOUR_CREDENTIAL_ID",
-          "name": "Gmail account"
-        }
-      },
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
       "parameters": {
-        "method": "GET",
-        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "gmailOAuth2Api",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            { "name": "q", "value": "category:social older_than:60d OR category:updates older_than:60d" },
-            { "name": "maxResults", "value": "500" }
-          ]
-        },
+        "resource": "message",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 500,
+        "filters": { "q": "category:social older_than:60d OR category:updates older_than:60d" },
         "options": {}
       }
     },
@@ -190,67 +136,48 @@
       "name": "Extract Social IDs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [260, 1180],
+      "position": [260, 1520],
       "parameters": {
-        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!staticData.counts) staticData.counts = {};\n\nconst data = $input.first().json;\nconst messages = data.messages || [];\nconst ids = messages.map(m => m.id).filter(Boolean);\n\nstaticData.counts.social = ids.length;\n\nreturn [{ json: { ids, count: ids.length, category: 'social' } }];"
+        "jsCode": "const s = $getWorkflowStaticData('global');\nif (!s.counts) s.counts = {};\nconst ids = $input.all().map(i => i.json.id).filter(Boolean);\ns.counts.social = ids.length;\nif (!ids.length) return [{ json: { id: null } }];\nreturn ids.map(id => ({ json: { id } }));"
       }
     },
     {
       "id": "node-10",
       "name": "Delete Social",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [260, 1320],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [260, 1660],
       "continueOnFail": true,
-      "credentials": {
-        "gmailOAuth2Api": {
-          "id": "YOUR_CREDENTIAL_ID",
-          "name": "Gmail account"
-        }
-      },
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
       "parameters": {
-        "method": "POST",
-        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/batchDelete",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "gmailOAuth2Api",
-        "sendBody": true,
-        "contentType": "json",
-        "body": "={{ { ids: $json.ids } }}",
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "text"
-            }
-          }
-        }
+        "resource": "message",
+        "operation": "delete",
+        "messageId": "={{ $json.id }}"
       }
+    },
+    {
+      "id": "node-10b",
+      "name": "After Social",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 1800],
+      "parameters": { "jsCode": "return [{ json: { done: true } }];" }
     },
 
     {
       "id": "node-11",
       "name": "Get Large Attachment Emails",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [260, 1460],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [260, 1960],
       "continueOnFail": true,
-      "credentials": {
-        "gmailOAuth2Api": {
-          "id": "YOUR_CREDENTIAL_ID",
-          "name": "Gmail account"
-        }
-      },
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
       "parameters": {
-        "method": "GET",
-        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "gmailOAuth2Api",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            { "name": "q", "value": "has:attachment size:5m older_than:14d" },
-            { "name": "maxResults", "value": "500" }
-          ]
-        },
+        "resource": "message",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 500,
+        "filters": { "q": "has:attachment size:5m older_than:14d" },
         "options": {}
       }
     },
@@ -259,67 +186,48 @@
       "name": "Extract Large IDs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [260, 1600],
+      "position": [260, 2100],
       "parameters": {
-        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!staticData.counts) staticData.counts = {};\n\nconst data = $input.first().json;\nconst messages = data.messages || [];\nconst ids = messages.map(m => m.id).filter(Boolean);\n\nstaticData.counts.large = ids.length;\n\nreturn [{ json: { ids, count: ids.length, category: 'large' } }];"
+        "jsCode": "const s = $getWorkflowStaticData('global');\nif (!s.counts) s.counts = {};\nconst ids = $input.all().map(i => i.json.id).filter(Boolean);\ns.counts.large = ids.length;\nif (!ids.length) return [{ json: { id: null } }];\nreturn ids.map(id => ({ json: { id } }));"
       }
     },
     {
       "id": "node-13",
       "name": "Delete Large Attachments",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [260, 1740],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [260, 2240],
       "continueOnFail": true,
-      "credentials": {
-        "gmailOAuth2Api": {
-          "id": "YOUR_CREDENTIAL_ID",
-          "name": "Gmail account"
-        }
-      },
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
       "parameters": {
-        "method": "POST",
-        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/batchDelete",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "gmailOAuth2Api",
-        "sendBody": true,
-        "contentType": "json",
-        "body": "={{ { ids: $json.ids } }}",
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "text"
-            }
-          }
-        }
+        "resource": "message",
+        "operation": "delete",
+        "messageId": "={{ $json.id }}"
       }
+    },
+    {
+      "id": "node-13b",
+      "name": "After Large",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 2380],
+      "parameters": { "jsCode": "return [{ json: { done: true } }];" }
     },
 
     {
       "id": "node-14",
       "name": "Get Old Unread Emails",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [260, 1880],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [260, 2540],
       "continueOnFail": true,
-      "credentials": {
-        "gmailOAuth2Api": {
-          "id": "YOUR_CREDENTIAL_ID",
-          "name": "Gmail account"
-        }
-      },
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
       "parameters": {
-        "method": "GET",
-        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "gmailOAuth2Api",
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            { "name": "q", "value": "older_than:365d is:unread -in:sent -in:drafts" },
-            { "name": "maxResults", "value": "500" }
-          ]
-        },
+        "resource": "message",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 500,
+        "filters": { "q": "older_than:365d is:unread -in:sent -in:drafts" },
         "options": {}
       }
     },
@@ -328,68 +236,82 @@
       "name": "Extract Unread IDs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [260, 2020],
+      "position": [260, 2680],
       "parameters": {
-        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!staticData.counts) staticData.counts = {};\n\nconst data = $input.first().json;\nconst messages = data.messages || [];\nconst ids = messages.map(m => m.id).filter(Boolean);\n\nstaticData.counts.unread = ids.length;\n\nreturn [{ json: { ids, count: ids.length, category: 'unread' } }];"
+        "jsCode": "const s = $getWorkflowStaticData('global');\nif (!s.counts) s.counts = {};\nconst ids = $input.all().map(i => i.json.id).filter(Boolean);\ns.counts.unread = ids.length;\nif (!ids.length) return [{ json: { id: null } }];\nreturn ids.map(id => ({ json: { id } }));"
       }
     },
     {
       "id": "node-16",
       "name": "Delete Old Unread",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [260, 2160],
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [260, 2820],
       "continueOnFail": true,
-      "credentials": {
-        "gmailOAuth2Api": {
-          "id": "YOUR_CREDENTIAL_ID",
-          "name": "Gmail account"
-        }
-      },
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
       "parameters": {
-        "method": "POST",
-        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/batchDelete",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "gmailOAuth2Api",
-        "sendBody": true,
-        "contentType": "json",
-        "body": "={{ { ids: $json.ids } }}",
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "text"
-            }
-          }
-        }
+        "resource": "message",
+        "operation": "delete",
+        "messageId": "={{ $json.id }}"
       }
+    },
+    {
+      "id": "node-16b",
+      "name": "After Unread",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 2960],
+      "parameters": { "jsCode": "return [{ json: { done: true } }];" }
     },
 
     {
-      "id": "node-17",
-      "name": "Empty Trash",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [260, 2300],
+      "id": "node-17a",
+      "name": "Get Trash Emails",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [260, 3120],
       "continueOnFail": true,
-      "credentials": {
-        "gmailOAuth2Api": {
-          "id": "YOUR_CREDENTIAL_ID",
-          "name": "Gmail account"
-        }
-      },
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
       "parameters": {
-        "method": "DELETE",
-        "url": "https://gmail.googleapis.com/gmail/v1/users/me/trash",
-        "authentication": "predefinedCredentialType",
-        "nodeCredentialType": "gmailOAuth2Api",
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "text"
-            }
-          }
-        }
+        "resource": "message",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 500,
+        "filters": { "q": "in:trash" },
+        "options": {}
       }
+    },
+    {
+      "id": "node-17b",
+      "name": "Extract Trash IDs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 3260],
+      "parameters": {
+        "jsCode": "const ids = $input.all().map(i => i.json.id).filter(Boolean);\nif (!ids.length) return [{ json: { id: null } }];\nreturn ids.map(id => ({ json: { id } }));"
+      }
+    },
+    {
+      "id": "node-17",
+      "name": "Delete Trash Emails",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [260, 3400],
+      "continueOnFail": true,
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
+      "parameters": {
+        "resource": "message",
+        "operation": "delete",
+        "messageId": "={{ $json.id }}"
+      }
+    },
+    {
+      "id": "node-17c",
+      "name": "After Trash",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 3540],
+      "parameters": { "jsCode": "return [{ json: { done: true } }];" }
     },
 
     {
@@ -397,9 +319,9 @@
       "name": "Build Summary",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [260, 2440],
+      "position": [260, 3700],
       "parameters": {
-        "jsCode": "const staticData = $getWorkflowStaticData('global');\nconst counts = staticData.counts || {};\n\n// Reset for next run\nstaticData.counts = {};\n\nconst spam       = counts.spam       || 0;\nconst promotions = counts.promotions || 0;\nconst social     = counts.social     || 0;\nconst large      = counts.large      || 0;\nconst unread     = counts.unread     || 0;\nconst total      = spam + promotions + social + large + unread;\n\nconst today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });\n\nconst subject = `Gmail Auto-Clean — ${total} emails removed (${today})`;\n\nconst body = [\n  `Gmail Auto-Clean Report`,\n  `Date: ${today}`,\n  ``,\n  `Emails deleted by category:`,\n  `  Spam:                       ${spam}`,\n  `  Promotions (>30 days):      ${promotions}`,\n  `  Social & Updates (>60 days):${social}`,\n  `  Large Attachments (>5MB):   ${large}`,\n  `  Old Unread (>1 year):       ${unread}`,\n  ``,\n  `Total deleted: ${total}`,\n  `Trash has been permanently emptied.`,\n  ``,\n  `Max per category searched: 500 emails.`,\n  `Run again tomorrow for another clean pass.`,\n  ``,\n  `— Gmail Auto-Clean (n8n)`\n].join('\\n');\n\nreturn [{ json: { subject, body, total, counts } }];"
+        "jsCode": "const s = $getWorkflowStaticData('global');\nconst c = s.counts || {};\ns.counts = {};\n\nconst spam       = c.spam       || 0;\nconst promotions = c.promotions || 0;\nconst social     = c.social     || 0;\nconst large      = c.large      || 0;\nconst unread     = c.unread     || 0;\nconst total      = spam + promotions + social + large + unread;\n\nconst today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });\nconst subject = `Gmail Auto-Clean — ${total} emails removed (${today})`;\nconst body = [\n  `Gmail Auto-Clean Report`,\n  `Date: ${today}`,\n  ``,\n  `Emails deleted from gsrd4u@gmail.com:`,\n  `  Spam:                        ${spam}`,\n  `  Promotions (>30 days):       ${promotions}`,\n  `  Social & Updates (>60 days): ${social}`,\n  `  Large Attachments (>5MB):    ${large}`,\n  `  Old Unread (>1 year):        ${unread}`,\n  ``,\n  `Total deleted: ${total}`,\n  `Trash has been permanently emptied.`,\n  ``,\n  `Max per category searched: 500 emails.`,\n  `Run again tomorrow for another clean pass.`,\n  ``,\n  `— Gmail Auto-Clean (n8n)`\n].join('\\n');\n\nreturn [{ json: { subject, body, total, counts: c } }];"
       }
     },
 
@@ -408,13 +330,8 @@
       "name": "Send Summary Email",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
-      "position": [260, 2580],
-      "credentials": {
-        "gmailOAuth2Api": {
-          "id": "YOUR_CREDENTIAL_ID",
-          "name": "Gmail account"
-        }
-      },
+      "position": [260, 3840],
+      "credentials": { "gmailOAuth2": { "id": "HD34UHIC2wSIUQ21", "name": "Gmail account" } },
       "parameters": {
         "resource": "message",
         "operation": "send",
@@ -427,70 +344,39 @@
   ],
 
   "connections": {
-    "Daily 2AM Schedule": {
-      "main": [[{ "node": "Get Spam Emails", "type": "main", "index": 0 }]]
-    },
-    "Get Spam Emails": {
-      "main": [[{ "node": "Extract Spam IDs", "type": "main", "index": 0 }]]
-    },
-    "Extract Spam IDs": {
-      "main": [[{ "node": "Delete Spam", "type": "main", "index": 0 }]]
-    },
-    "Delete Spam": {
-      "main": [[{ "node": "Get Promotions Emails", "type": "main", "index": 0 }]]
-    },
-    "Get Promotions Emails": {
-      "main": [[{ "node": "Extract Promo IDs", "type": "main", "index": 0 }]]
-    },
-    "Extract Promo IDs": {
-      "main": [[{ "node": "Delete Promotions", "type": "main", "index": 0 }]]
-    },
-    "Delete Promotions": {
-      "main": [[{ "node": "Get Social Emails", "type": "main", "index": 0 }]]
-    },
-    "Get Social Emails": {
-      "main": [[{ "node": "Extract Social IDs", "type": "main", "index": 0 }]]
-    },
-    "Extract Social IDs": {
-      "main": [[{ "node": "Delete Social", "type": "main", "index": 0 }]]
-    },
-    "Delete Social": {
-      "main": [[{ "node": "Get Large Attachment Emails", "type": "main", "index": 0 }]]
-    },
-    "Get Large Attachment Emails": {
-      "main": [[{ "node": "Extract Large IDs", "type": "main", "index": 0 }]]
-    },
-    "Extract Large IDs": {
-      "main": [[{ "node": "Delete Large Attachments", "type": "main", "index": 0 }]]
-    },
-    "Delete Large Attachments": {
-      "main": [[{ "node": "Get Old Unread Emails", "type": "main", "index": 0 }]]
-    },
-    "Get Old Unread Emails": {
-      "main": [[{ "node": "Extract Unread IDs", "type": "main", "index": 0 }]]
-    },
-    "Extract Unread IDs": {
-      "main": [[{ "node": "Delete Old Unread", "type": "main", "index": 0 }]]
-    },
-    "Delete Old Unread": {
-      "main": [[{ "node": "Empty Trash", "type": "main", "index": 0 }]]
-    },
-    "Empty Trash": {
-      "main": [[{ "node": "Build Summary", "type": "main", "index": 0 }]]
-    },
-    "Build Summary": {
-      "main": [[{ "node": "Send Summary Email", "type": "main", "index": 0 }]]
-    }
+    "Daily 2AM Schedule":        { "main": [[{ "node": "Get Spam Emails",             "type": "main", "index": 0 }]] },
+    "Get Spam Emails":           { "main": [[{ "node": "Extract Spam IDs",            "type": "main", "index": 0 }]] },
+    "Extract Spam IDs":          { "main": [[{ "node": "Delete Spam",                 "type": "main", "index": 0 }]] },
+    "Delete Spam":               { "main": [[{ "node": "After Spam",                  "type": "main", "index": 0 }]] },
+    "After Spam":                { "main": [[{ "node": "Get Promotions Emails",       "type": "main", "index": 0 }]] },
+    "Get Promotions Emails":     { "main": [[{ "node": "Extract Promo IDs",           "type": "main", "index": 0 }]] },
+    "Extract Promo IDs":         { "main": [[{ "node": "Delete Promotions",           "type": "main", "index": 0 }]] },
+    "Delete Promotions":         { "main": [[{ "node": "After Promos",                "type": "main", "index": 0 }]] },
+    "After Promos":              { "main": [[{ "node": "Get Social Emails",           "type": "main", "index": 0 }]] },
+    "Get Social Emails":         { "main": [[{ "node": "Extract Social IDs",          "type": "main", "index": 0 }]] },
+    "Extract Social IDs":        { "main": [[{ "node": "Delete Social",               "type": "main", "index": 0 }]] },
+    "Delete Social":             { "main": [[{ "node": "After Social",                "type": "main", "index": 0 }]] },
+    "After Social":              { "main": [[{ "node": "Get Large Attachment Emails", "type": "main", "index": 0 }]] },
+    "Get Large Attachment Emails":{ "main": [[{ "node": "Extract Large IDs",          "type": "main", "index": 0 }]] },
+    "Extract Large IDs":         { "main": [[{ "node": "Delete Large Attachments",    "type": "main", "index": 0 }]] },
+    "Delete Large Attachments":  { "main": [[{ "node": "After Large",                 "type": "main", "index": 0 }]] },
+    "After Large":               { "main": [[{ "node": "Get Old Unread Emails",       "type": "main", "index": 0 }]] },
+    "Get Old Unread Emails":     { "main": [[{ "node": "Extract Unread IDs",          "type": "main", "index": 0 }]] },
+    "Extract Unread IDs":        { "main": [[{ "node": "Delete Old Unread",           "type": "main", "index": 0 }]] },
+    "Delete Old Unread":         { "main": [[{ "node": "After Unread",                "type": "main", "index": 0 }]] },
+    "After Unread":              { "main": [[{ "node": "Get Trash Emails",            "type": "main", "index": 0 }]] },
+    "Get Trash Emails":          { "main": [[{ "node": "Extract Trash IDs",           "type": "main", "index": 0 }]] },
+    "Extract Trash IDs":         { "main": [[{ "node": "Delete Trash Emails",         "type": "main", "index": 0 }]] },
+    "Delete Trash Emails":       { "main": [[{ "node": "After Trash",                 "type": "main", "index": 0 }]] },
+    "After Trash":               { "main": [[{ "node": "Build Summary",               "type": "main", "index": 0 }]] },
+    "Build Summary":             { "main": [[{ "node": "Send Summary Email",           "type": "main", "index": 0 }]] }
   },
 
-  "active": false,
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "saveManualExecutions": true,
     "callerPolicy": "workflowsFromSameOwner",
     "errorWorkflow": ""
-  },
-  "meta": {
-    "templateCredsSetupCompleted": false
   }
 }
